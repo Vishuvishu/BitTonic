@@ -62,13 +62,13 @@ jobs:
             exit 0
           fi
 
-          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" -- macos/ scripts/build-dmg.sh || true)
+          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" -- macos/ scripts/ || true)
           if [ -n "$CHANGED" ]; then
             echo "App/packaging changes detected:"
             echo "$CHANGED"
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No changes under macos/ or scripts/build-dmg.sh — skipping auto-release."
+            echo "No changes under macos/ or scripts/ — skipping auto-release."
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -199,6 +199,15 @@ jobs:
             fi
             if [ -d "${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources" ]; then
               cp -R "${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources/." "$APP_PATH/Contents/Resources/"
+            fi
+            ICON_PNG="$RUNNER_TEMP/AppIcon.png"
+            if [ -f "${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources/AppIcon.png" ]; then
+              ICON_PNG="${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources/AppIcon.png"
+            elif [ -f "scripts/generate-icon.swift" ]; then
+              swift scripts/generate-icon.swift "$ICON_PNG"
+            fi
+            if [ -f "$ICON_PNG" ]; then
+              bash scripts/make-icns.sh "$ICON_PNG" "$APP_PATH/Contents/Resources/AppIcon.icns"
             fi
           fi
 

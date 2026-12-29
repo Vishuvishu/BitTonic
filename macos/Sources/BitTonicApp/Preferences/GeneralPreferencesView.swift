@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import BitTonicCore
 
@@ -40,13 +41,23 @@ struct GeneralPreferencesView: View {
                 }
 
                 Section("About & Maintenance") {
-                    HStack {
-                        Text("BitTonic Version")
+                    HStack(spacing: 12) {
+                        if let appIcon = NSApp.applicationIconImage {
+                            Image(nsImage: appIcon)
+                                .resizable()
+                                .frame(width: 44, height: 44)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("BitTonic")
+                                .font(.headline)
+                            Text("Version \(appVersion) · MIT License")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
                         Spacer()
-                        Text(appVersion)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
                     }
+                    .padding(.vertical, 4)
 
                     HStack {
                         Button("Show Onboarding Again") {
