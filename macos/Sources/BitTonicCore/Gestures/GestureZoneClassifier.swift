@@ -31,6 +31,17 @@ public struct GestureZoneClassifier {
         }
     }
 
+    public func classify(normalizedX: Double, normalizedY: Double, edgeZoneWidth: Double) -> TrackpadZone {
+        let xZone = classify(normalizedX: normalizedX, edgeZoneWidth: edgeZoneWidth)
+        if xZone != .center {
+            return xZone
+        }
+        if let hEdge = horizontalEdge(for: normalizedY, edgeZoneWidth: edgeZoneWidth) {
+            return hEdge == .top ? .top : .bottom
+        }
+        return .center
+    }
+
     public func horizontalEdge(for normalizedY: Double, edgeZoneWidth: Double) -> HorizontalEdge? {
         let clampedY = min(max(normalizedY, 0.0), 1.0)
         let width = min(

@@ -56,7 +56,11 @@ public final class DoubleTapDetector {
 
             switch contact.phase {
             case .began:
-                let zone = classifier.classify(normalizedX: contact.normalizedX, edgeZoneWidth: config.edgeZoneWidth)
+                let zone = classifier.classify(
+                    normalizedX: contact.normalizedX,
+                    normalizedY: contact.normalizedY,
+                    edgeZoneWidth: config.edgeZoneWidth
+                )
                 activeTap = ActiveTap(
                     id: contact.id,
                     zone: zone,

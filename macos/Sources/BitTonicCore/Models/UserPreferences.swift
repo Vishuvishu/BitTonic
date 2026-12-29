@@ -245,6 +245,8 @@ public struct TrackpadGestureRule: Codable, Equatable, Identifiable, Sendable {
         ),
         TrackpadGestureRule(id: "left_double_tap", enabled: true, trigger: .leftEdgeDoubleTap, action: .toggleMute),
         TrackpadGestureRule(id: "right_double_tap", enabled: true, trigger: .rightEdgeDoubleTap, action: .startEyeBreakNow),
+        TrackpadGestureRule(id: "top_double_tap", enabled: false, trigger: .topEdgeDoubleTap, action: .none),
+        TrackpadGestureRule(id: "bottom_double_tap", enabled: false, trigger: .bottomEdgeDoubleTap, action: .none),
         TrackpadGestureRule(id: "center_double_tap", enabled: false, trigger: .centerDoubleTap, action: .none)
     ]
 }

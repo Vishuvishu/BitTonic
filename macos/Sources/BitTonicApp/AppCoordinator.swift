@@ -32,7 +32,7 @@ final class AppCoordinator: ObservableObject {
     private var isTrackpadActive = false
     private var lastObservedPhase: BreakPhase = .working
     private var lastCustomSwipeTime: [EdgeSide: Date] = [:]
-    private var lastHorizontalSwipeTime: [HorizontalEdge: Date] = [:]
+    private var lastHorizontalSwipeTime: [BitTonicCore.HorizontalEdge: Date] = [:]
     private let customSwipeCooldown: TimeInterval = 0.6
 
     init() {
@@ -533,6 +533,8 @@ final class AppCoordinator: ObservableObject {
                 switch zone {
                 case .left: trigger = .leftEdgeDoubleTap
                 case .right: trigger = .rightEdgeDoubleTap
+                case .top: trigger = .topEdgeDoubleTap
+                case .bottom: trigger = .bottomEdgeDoubleTap
                 case .center: trigger = .centerDoubleTap
                 }
                 guard let rule = preferences.trackpad.rule(for: trigger), rule.enabled else { continue }

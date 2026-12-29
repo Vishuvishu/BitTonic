@@ -110,4 +110,17 @@ final class DoubleTapTests: XCTestCase {
         )
         XCTAssertTrue(afterRelease.isEmpty)
     }
+
+    func testTopAndBottomDoubleTapZones() {
+        let detector = DoubleTapDetector()
+        let config = TrackpadConfig(enabled: true, edgeZoneWidth: 0.18)
+
+        _ = performTap(detector: detector, config: config, id: 1, x: 0.50, y: 0.92, start: 0.0)
+        let topResult = performTap(detector: detector, config: config, id: 2, x: 0.50, y: 0.92, start: 0.18)
+        XCTAssertEqual(topResult, [.doubleTap(zone: .top)])
+
+        _ = performTap(detector: detector, config: config, id: 3, x: 0.50, y: 0.08, start: 1.0)
+        let bottomResult = performTap(detector: detector, config: config, id: 4, x: 0.50, y: 0.08, start: 1.18)
+        XCTAssertEqual(bottomResult, [.doubleTap(zone: .bottom)])
+    }
 }

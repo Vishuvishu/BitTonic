@@ -57,6 +57,10 @@ public final class GestureRecognizer: GestureRecognizerProtocol {
                 trigger = .leftEdgeDoubleTap
             case .doubleTap(zone: .right):
                 trigger = .rightEdgeDoubleTap
+            case .doubleTap(zone: .top):
+                trigger = .topEdgeDoubleTap
+            case .doubleTap(zone: .bottom):
+                trigger = .bottomEdgeDoubleTap
             case .doubleTap(zone: .center):
                 trigger = .centerDoubleTap
             }

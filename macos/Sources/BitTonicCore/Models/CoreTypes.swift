@@ -81,6 +81,8 @@ public enum GestureTrigger: String, Codable, CaseIterable, Identifiable, Sendabl
     case bottomEdgeSwipe
     case leftEdgeDoubleTap
     case rightEdgeDoubleTap
+    case topEdgeDoubleTap
+    case bottomEdgeDoubleTap
     case centerDoubleTap
 
     public var id: String { rawValue }
@@ -93,6 +95,8 @@ public enum GestureTrigger: String, Codable, CaseIterable, Identifiable, Sendabl
         case .bottomEdgeSwipe: return "Bottom Edge Swipe"
         case .leftEdgeDoubleTap: return "Left Edge Double-Tap"
         case .rightEdgeDoubleTap: return "Right Edge Double-Tap"
+        case .topEdgeDoubleTap: return "Top Edge Double-Tap"
+        case .bottomEdgeDoubleTap: return "Bottom Edge Double-Tap"
         case .centerDoubleTap: return "Center Double-Tap"
         }
     }
@@ -193,6 +197,8 @@ public enum HorizontalEdge: String, Codable, Equatable, Sendable {
 public enum TrackpadZone: String, Codable, Equatable, Sendable {
     case left
     case right
+    case top
+    case bottom
     case center
 }
 
