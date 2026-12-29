@@ -104,6 +104,8 @@
                 "enum": [
                   "leftEdgeSwipe",
                   "rightEdgeSwipe",
+                  "topEdgeSwipe",
+                  "bottomEdgeSwipe",
                   "leftEdgeDoubleTap",
                   "rightEdgeDoubleTap",
                   "centerDoubleTap"
@@ -135,6 +137,28 @@
                 ]
               },
               "customDownAction": {
+                "type": "string",
+                "enum": [
+                  "toggleMute",
+                  "mediaPlayPause",
+                  "startEyeBreakNow",
+                  "toggleEyeBreakPause",
+                  "lockScreen",
+                  "none"
+                ]
+              },
+              "customLeftAction": {
+                "type": "string",
+                "enum": [
+                  "toggleMute",
+                  "mediaPlayPause",
+                  "startEyeBreakNow",
+                  "toggleEyeBreakPause",
+                  "lockScreen",
+                  "none"
+                ]
+              },
+              "customRightAction": {
                 "type": "string",
                 "enum": [
                   "toggleMute",

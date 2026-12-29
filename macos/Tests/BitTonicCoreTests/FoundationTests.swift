@@ -32,7 +32,7 @@ final class FoundationTests: XCTestCase {
         XCTAssertEqual(prefs.eyeBreak.snoozeDurationSeconds, 180)
         XCTAssertFalse(prefs.trackpad.enabled)
         XCTAssertEqual(prefs.trackpad.modifierChord, [.command, .option])
-        XCTAssertEqual(prefs.trackpad.rules.count, 5)
+        XCTAssertEqual(prefs.trackpad.rules.count, 7)
     }
 
     func testRoundTripPersistenceAndSchemaKeys() throws {

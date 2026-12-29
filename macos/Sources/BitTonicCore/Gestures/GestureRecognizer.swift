@@ -49,6 +49,10 @@ public final class GestureRecognizer: GestureRecognizerProtocol {
                 trigger = .leftEdgeSwipe
             case .edgeSwipe(side: .right, _):
                 trigger = .rightEdgeSwipe
+            case .horizontalEdgeSwipe(edge: .top, _):
+                trigger = .topEdgeSwipe
+            case .horizontalEdgeSwipe(edge: .bottom, _):
+                trigger = .bottomEdgeSwipe
             case .doubleTap(zone: .left):
                 trigger = .leftEdgeDoubleTap
             case .doubleTap(zone: .right):

@@ -6,7 +6,9 @@ public final class EdgeSwipeAccumulator {
 
     private let classifier = GestureZoneClassifier()
     private var trackedContactId: Int?
-    private var trackedSide: EdgeSide?
+    private var trackedVerticalSide: EdgeSide?
+    private var trackedHorizontalEdge: HorizontalEdge?
+    private var lastX: Double = 0
     private var lastY: Double = 0
     private var pendingDelta: Double = 0
 
@@ -36,48 +38,54 @@ public final class EdgeSwipeAccumulator {
 
             switch contact.phase {
             case .began:
-                if let side = classifier.edgeSide(for: contact.normalizedX, edgeZoneWidth: config.edgeZoneWidth) {
-                    trackedContactId = contact.id
-                    trackedSide = side
-                    lastY = contact.normalizedY
-                    pendingDelta = 0
-                } else {
-                    reset()
-                }
+                beginTracking(contact: contact, config: config)
 
             case .moved:
-                if trackedContactId == nil,
-                   let side = classifier.edgeSide(for: contact.normalizedX, edgeZoneWidth: config.edgeZoneWidth) {
-                    trackedContactId = contact.id
-                    trackedSide = side
+                if trackedContactId == nil {
+                    beginTracking(contact: contact, config: config)
+                    continue
+                }
+
+                guard contact.id == trackedContactId else {
+                    continue
+                }
+
+                let directionMultiplier = config.invertSwipeDirection ? -1.0 : 1.0
+                let sensitivity = min(
+                    max(config.swipeSensitivity, TrackpadConfig.swipeSensitivityRange.lowerBound),
+                    TrackpadConfig.swipeSensitivityRange.upperBound
+                )
+
+                if let side = trackedVerticalSide {
+                    guard classifier.edgeSide(for: contact.normalizedX, edgeZoneWidth: config.edgeZoneWidth) == side else {
+                        reset()
+                        continue
+                    }
+
+                    let rawDeltaY = contact.normalizedY - lastY
                     lastY = contact.normalizedY
-                    pendingDelta = 0
-                    continue
-                }
+                    pendingDelta += rawDeltaY
 
-                guard contact.id == trackedContactId, let side = trackedSide else {
-                    continue
-                }
+                    if abs(pendingDelta) >= deadzone {
+                        let adjusted = pendingDelta * sensitivity * directionMultiplier
+                        pendingDelta = 0
+                        events.append(.edgeSwipe(side: side, normalizedDeltaY: adjusted))
+                    }
+                } else if let edge = trackedHorizontalEdge {
+                    guard classifier.horizontalEdge(for: contact.normalizedY, edgeZoneWidth: config.edgeZoneWidth) == edge else {
+                        reset()
+                        continue
+                    }
 
-                // Cancel if finger drifts far outside its edge strip.
-                guard classifier.edgeSide(for: contact.normalizedX, edgeZoneWidth: config.edgeZoneWidth) == side else {
-                    reset()
-                    continue
-                }
+                    let rawDeltaX = contact.normalizedX - lastX
+                    lastX = contact.normalizedX
+                    pendingDelta += rawDeltaX
 
-                let rawDeltaY = contact.normalizedY - lastY
-                lastY = contact.normalizedY
-                pendingDelta += rawDeltaY
-
-                if abs(pendingDelta) >= deadzone {
-                    let directionMultiplier = config.invertSwipeDirection ? -1.0 : 1.0
-                    let sensitivity = min(
-                        max(config.swipeSensitivity, TrackpadConfig.swipeSensitivityRange.lowerBound),
-                        TrackpadConfig.swipeSensitivityRange.upperBound
-                    )
-                    let adjusted = pendingDelta * sensitivity * directionMultiplier
-                    pendingDelta = 0
-                    events.append(.edgeSwipe(side: side, normalizedDeltaY: adjusted))
+                    if abs(pendingDelta) >= deadzone {
+                        let adjusted = pendingDelta * sensitivity * directionMultiplier
+                        pendingDelta = 0
+                        events.append(.horizontalEdgeSwipe(edge: edge, normalizedDeltaX: adjusted))
+                    }
                 }
 
             case .ended, .cancelled:
@@ -92,8 +100,30 @@ public final class EdgeSwipeAccumulator {
 
     public func reset() {
         trackedContactId = nil
-        trackedSide = nil
+        trackedVerticalSide = nil
+        trackedHorizontalEdge = nil
+        lastX = 0
         lastY = 0
         pendingDelta = 0
+    }
+
+    private func beginTracking(contact: TouchContact, config: TrackpadConfig) {
+        if let side = classifier.edgeSide(for: contact.normalizedX, edgeZoneWidth: config.edgeZoneWidth) {
+            trackedContactId = contact.id
+            trackedVerticalSide = side
+            trackedHorizontalEdge = nil
+            lastX = contact.normalizedX
+            lastY = contact.normalizedY
+            pendingDelta = 0
+        } else if let edge = classifier.horizontalEdge(for: contact.normalizedY, edgeZoneWidth: config.edgeZoneWidth) {
+            trackedContactId = contact.id
+            trackedVerticalSide = nil
+            trackedHorizontalEdge = edge
+            lastX = contact.normalizedX
+            lastY = contact.normalizedY
+            pendingDelta = 0
+        } else {
+            reset()
+        }
     }
 }

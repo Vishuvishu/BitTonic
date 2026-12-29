@@ -77,6 +77,8 @@ public enum ModifierKey: String, Codable, CaseIterable, Identifiable, Hashable, 
 public enum GestureTrigger: String, Codable, CaseIterable, Identifiable, Sendable {
     case leftEdgeSwipe
     case rightEdgeSwipe
+    case topEdgeSwipe
+    case bottomEdgeSwipe
     case leftEdgeDoubleTap
     case rightEdgeDoubleTap
     case centerDoubleTap
@@ -87,10 +89,20 @@ public enum GestureTrigger: String, Codable, CaseIterable, Identifiable, Sendabl
         switch self {
         case .leftEdgeSwipe: return "Left Edge Swipe"
         case .rightEdgeSwipe: return "Right Edge Swipe"
+        case .topEdgeSwipe: return "Top Edge Swipe"
+        case .bottomEdgeSwipe: return "Bottom Edge Swipe"
         case .leftEdgeDoubleTap: return "Left Edge Double-Tap"
         case .rightEdgeDoubleTap: return "Right Edge Double-Tap"
         case .centerDoubleTap: return "Center Double-Tap"
         }
+    }
+
+    public var isVerticalEdgeSwipe: Bool {
+        self == .leftEdgeSwipe || self == .rightEdgeSwipe
+    }
+
+    public var isHorizontalEdgeSwipe: Bool {
+        self == .topEdgeSwipe || self == .bottomEdgeSwipe
     }
 }
 
@@ -173,6 +185,11 @@ public enum EdgeSide: String, Codable, Equatable, Sendable {
     case right
 }
 
+public enum HorizontalEdge: String, Codable, Equatable, Sendable {
+    case top
+    case bottom
+}
+
 public enum TrackpadZone: String, Codable, Equatable, Sendable {
     case left
     case right
@@ -220,6 +237,7 @@ public struct TouchFrame: Equatable, Sendable {
 
 public enum RecognizedGesture: Equatable, Sendable {
     case edgeSwipe(side: EdgeSide, normalizedDeltaY: Double)
+    case horizontalEdgeSwipe(edge: HorizontalEdge, normalizedDeltaX: Double)
     case doubleTap(zone: TrackpadZone)
 }
 

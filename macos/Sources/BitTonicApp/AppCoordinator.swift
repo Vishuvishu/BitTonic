@@ -32,6 +32,7 @@ final class AppCoordinator: ObservableObject {
     private var isTrackpadActive = false
     private var lastObservedPhase: BreakPhase = .working
     private var lastCustomSwipeTime: [EdgeSide: Date] = [:]
+    private var lastHorizontalSwipeTime: [HorizontalEdge: Date] = [:]
     private let customSwipeCooldown: TimeInterval = 0.6
 
     init() {
@@ -509,6 +510,22 @@ final class AppCoordinator: ObservableObject {
                     dispatch(action: directionalAction, delta: 0)
                 } else {
                     dispatch(action: rule.action, delta: deltaY)
+                }
+
+            case let .horizontalEdgeSwipe(edge, deltaX):
+                let trigger: GestureTrigger = (edge == .top) ? .topEdgeSwipe : .bottomEdgeSwipe
+                guard let rule = preferences.trackpad.rule(for: trigger), rule.enabled else { continue }
+                if rule.action == .customSwipe {
+                    guard abs(deltaX) >= 0.018 else { continue }
+                    let now = Date()
+                    if let last = lastHorizontalSwipeTime[edge], now.timeIntervalSince(last) < customSwipeCooldown {
+                        continue
+                    }
+                    lastHorizontalSwipeTime[edge] = now
+                    let directionalAction = (deltaX < 0 ? rule.customLeftAction : rule.customRightAction) ?? .none
+                    dispatch(action: directionalAction, delta: 0)
+                } else {
+                    dispatch(action: rule.action, delta: deltaX)
                 }
 
             case let .doubleTap(zone):

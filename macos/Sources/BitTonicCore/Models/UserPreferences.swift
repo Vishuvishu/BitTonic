@@ -158,13 +158,20 @@ public struct TrackpadConfig: Codable, Equatable, Sendable {
             uniqueChord = [.command, .option]
         }
 
+        var mergedRules = rules.isEmpty ? TrackpadGestureRule.defaults : rules
+        for defaultRule in TrackpadGestureRule.defaults {
+            if !mergedRules.contains(where: { $0.trigger == defaultRule.trigger }) {
+                mergedRules.append(defaultRule)
+            }
+        }
+
         return TrackpadConfig(
             enabled: enabled,
             modifierChord: uniqueChord,
             edgeZoneWidth: min(max(edgeZoneWidth, Self.edgeZoneWidthRange.lowerBound), Self.edgeZoneWidthRange.upperBound),
             swipeSensitivity: min(max(swipeSensitivity, Self.swipeSensitivityRange.lowerBound), Self.swipeSensitivityRange.upperBound),
             invertSwipeDirection: invertSwipeDirection,
-            rules: rules.isEmpty ? TrackpadGestureRule.defaults : rules
+            rules: mergedRules
         )
     }
 
@@ -180,6 +187,8 @@ public struct TrackpadGestureRule: Codable, Equatable, Identifiable, Sendable {
     public var action: TrackpadAction
     public var customUpAction: TrackpadAction?
     public var customDownAction: TrackpadAction?
+    public var customLeftAction: TrackpadAction?
+    public var customRightAction: TrackpadAction?
 
     public init(
         id: String,
@@ -187,7 +196,9 @@ public struct TrackpadGestureRule: Codable, Equatable, Identifiable, Sendable {
         trigger: GestureTrigger,
         action: TrackpadAction,
         customUpAction: TrackpadAction? = nil,
-        customDownAction: TrackpadAction? = nil
+        customDownAction: TrackpadAction? = nil,
+        customLeftAction: TrackpadAction? = nil,
+        customRightAction: TrackpadAction? = nil
     ) {
         self.id = id
         self.enabled = enabled
@@ -195,6 +206,8 @@ public struct TrackpadGestureRule: Codable, Equatable, Identifiable, Sendable {
         self.action = action
         self.customUpAction = customUpAction
         self.customDownAction = customDownAction
+        self.customLeftAction = customLeftAction
+        self.customRightAction = customRightAction
     }
 
     public static let defaults: [TrackpadGestureRule] = [
@@ -213,6 +226,22 @@ public struct TrackpadGestureRule: Codable, Equatable, Identifiable, Sendable {
             action: .adjustVolume,
             customUpAction: .startEyeBreakNow,
             customDownAction: .toggleEyeBreakPause
+        ),
+        TrackpadGestureRule(
+            id: "top_edge_swipe",
+            enabled: false,
+            trigger: .topEdgeSwipe,
+            action: .customSwipe,
+            customLeftAction: .mediaPlayPause,
+            customRightAction: .toggleMute
+        ),
+        TrackpadGestureRule(
+            id: "bottom_edge_swipe",
+            enabled: false,
+            trigger: .bottomEdgeSwipe,
+            action: .customSwipe,
+            customLeftAction: .toggleEyeBreakPause,
+            customRightAction: .startEyeBreakNow
         ),
         TrackpadGestureRule(id: "left_double_tap", enabled: true, trigger: .leftEdgeDoubleTap, action: .toggleMute),
         TrackpadGestureRule(id: "right_double_tap", enabled: true, trigger: .rightEdgeDoubleTap, action: .startEyeBreakNow),

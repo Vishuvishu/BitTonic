@@ -30,4 +30,20 @@ public struct GestureZoneClassifier {
             return nil
         }
     }
+
+    public func horizontalEdge(for normalizedY: Double, edgeZoneWidth: Double) -> HorizontalEdge? {
+        let clampedY = min(max(normalizedY, 0.0), 1.0)
+        let width = min(
+            max(edgeZoneWidth, TrackpadConfig.edgeZoneWidthRange.lowerBound),
+            TrackpadConfig.edgeZoneWidthRange.upperBound
+        )
+        let epsilon = 1e-9
+        if clampedY >= (1.0 - width) - epsilon {
+            return .top
+        }
+        if clampedY <= width + epsilon {
+            return .bottom
+        }
+        return nil
+    }
 }
