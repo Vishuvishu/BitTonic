@@ -1,188 +1,54 @@
-name: Release macOS DMG
+name: Build and Release
 
 on:
   push:
-    branches:
-      - "main"
     tags:
-      - "v*.*.*"
+      - 'v*'
   workflow_dispatch:
     inputs:
-      version:
-        description: "Release version tag (e.g. v0.1.0)"
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
         required: true
-        type: string
-      prerelease:
-        description: "Mark as pre-release"
-        required: false
-        default: false
-        type: boolean
-      skip_release:
-        description: "Build & upload DMG artifact only (do not publish GitHub Release)"
-        required: false
-        default: false
-        type: boolean
+        default: 'v0.1.0'
 
 permissions:
   contents: write
 
-concurrency:
-  group: release-macos-dmg
-  cancel-in-progress: false
-
 jobs:
-  build-and-release:
-    name: Build, Package DMG & Release
+  build-macos:
     runs-on: macos-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Check whether release should run
-        id: gate
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_type }}" = "tag" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          BEFORE="${{ github.event.before }}"
-          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" -- macos/ scripts/ || true)
-          if [ -n "$CHANGED" ]; then
-            echo "App/packaging changes detected:"
-            echo "$CHANGED"
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No changes under macos/ or scripts/ — skipping auto-release."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Resolve version
-        id: version
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.version }}"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            git fetch --tags --force
-            LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
-            if [ -z "$LATEST_TAG" ]; then
-              TAG="v0.1.0"
-            else
-              BASE="${LATEST_TAG#v}"
-              MAJOR="${BASE%%.*}"
-              REST="${BASE#*.}"
-              MINOR="${REST%%.*}"
-              PATCH="${REST#*.}"
-              TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
-            fi
-          fi
-
-          CLEAN_VERSION="${TAG#v}"
-          IS_PRERELEASE="false"
-          if [[ "$TAG" == *-* ]] || [ "${{ inputs.prerelease }}" = "true" ]; then
-            IS_PRERELEASE="true"
-          fi
-
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "clean=${CLEAN_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
-          echo "Resolved release tag: ${TAG} (version: ${CLEAN_VERSION}, prerelease: ${IS_PRERELEASE})"
+      - uses: actions/checkout@v4
 
       - name: Run unit tests
-        if: steps.gate.outputs.run == 'true'
         run: swift test --package-path macos
 
-      - name: Build BitTonic.app (free ad-hoc signed)
-        id: build
-        if: steps.gate.outputs.run == 'true'
-        env:
-          VERSION: ${{ steps.version.outputs.clean }}
-        run: |
-          swift build --package-path macos -c release
+      - name: Build macOS DMG
+        run: bash ./macos/build_dmg.sh
 
-          APP_DIR="$RUNNER_TEMP/BitTonic.app"
-          rm -rf "$APP_DIR"
-          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
-
-          cp macos/.build/release/BitTonic "$APP_DIR/Contents/MacOS/BitTonic"
-          cp macos/Info.plist "$APP_DIR/Contents/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$APP_DIR/Contents/Info.plist" || true
-
-          if [ -d macos/Sources/BitTonicApp/Resources ]; then
-            cp -R macos/Sources/BitTonicApp/Resources/. "$APP_DIR/Contents/Resources/"
-          fi
-
-          # Generate generic vector logo and .icns
-          ICON_PNG="$RUNNER_TEMP/AppIcon.png"
-          if [ -f assets/logo.png ]; then
-            ICON_PNG="assets/logo.png"
-          else
-            swift scripts/generate-icon.swift "$ICON_PNG"
-          fi
-          bash scripts/make-icns.sh "$ICON_PNG" "$APP_DIR/Contents/Resources/AppIcon.icns"
-
-          codesign --force --deep --sign - "$APP_DIR"
-          echo "app_path=${APP_DIR}" >> "$GITHUB_OUTPUT"
-
-      - name: Package DMG & SHA-256
-        id: dmg
-        if: steps.gate.outputs.run == 'true'
-        run: |
-          bash scripts/build-dmg.sh \
-            --app "${{ steps.build.outputs.app_path }}" \
-            --version "${{ steps.version.outputs.clean }}" \
-            --name "BitTonic" \
-            --out "dist"
-          DMG_PATH="dist/BitTonic-${{ steps.version.outputs.clean }}-macOS.dmg"
-          echo "dmg_path=${DMG_PATH}" >> "$GITHUB_OUTPUT"
-          echo "sha_path=${DMG_PATH}.sha256" >> "$GITHUB_OUTPUT"
-
-      - name: Upload DMG artifact
-        if: steps.gate.outputs.run == 'true'
+      - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BitTonic-${{ steps.version.outputs.clean }}-macOS-dmg
-          path: |
-            ${{ steps.dmg.outputs.dmg_path }}
-            ${{ steps.dmg.outputs.sha_path }}
-          retention-days: 30
+          name: macos-dmg
+          path: dist/BitTonic-macOS-arm64.dmg
 
-      - name: Publish GitHub Release
-        if: ${{ steps.gate.outputs.run == 'true' && (github.event_name == 'push' || inputs.skip_release != true) }}
+  release:
+    needs: [build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          name: "BitTonic ${{ steps.version.outputs.tag }}"
-          prerelease: ${{ steps.version.outputs.prerelease }}
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: BitTonic ${{ inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: |
-            ${{ steps.dmg.outputs.dmg_path }}
-            ${{ steps.dmg.outputs.sha_path }}
-          body: |
-            ## Installation (macOS)
-
-            1. Download `BitTonic-${{ steps.version.outputs.clean }}-macOS.dmg` below.
-            2. Open the `.dmg` and drag **BitTonic.app** into **Applications**.
-            3. Launch **BitTonic** and pick your Desk Buddy (`Pip`, `Nori`, `Kibo`, `Pebble`, or `Sprite`) and reminder tone.
-
-            > **First launch (free / ad-hoc signed build):** macOS Gatekeeper may warn on first open. Allow it once via **System Settings → Privacy & Security → Open Anyway**, or run:
-            > ```bash
-            > xattr -cr /Applications/BitTonic.app
-            > ```
-            > **Updating Trackpad permissions:** If updating an ad-hoc signed build, reset stale permissions with:
-            > ```bash
-            > tccutil reset ListenEvent dev.bittonic.app
-            > tccutil reset Accessibility dev.bittonic.app
-            > ```
+            release-artifacts/BitTonic-macOS-arm64.dmg

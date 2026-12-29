@@ -101,8 +101,14 @@ final class AppCoordinator: ObservableObject {
         startTickTimer()
         syncTrackpadEngine()
 
+        openMainWindow()
+    }
+
+    func openMainWindow() {
         if !preferences.onboardingCompleted {
             showOnboardingWindow()
+        } else {
+            showPreferencesWindow()
         }
     }
 

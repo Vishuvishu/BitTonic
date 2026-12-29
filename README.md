@@ -360,37 +360,41 @@ BitTonic/
 BitTonic ships versioned macOS installers directly through **GitHub Releases** as compressed drag-and-drop **`.dmg`** files with SHA-256 checksums.
 
 ### Release Artifacts
-Every version tag (`vX.Y.Z`) automatically produces:
-- `BitTonic-<version>-macOS.dmg` — drag-and-drop installer containing `BitTonic.app` and an `/Applications` shortcut
-- `BitTonic-<version>-macOS.dmg.sha256` — SHA-256 integrity checksum
-- Auto-generated release notes with install & verification instructions
+Every version tag (`v*`, e.g. `v0.1.0`) automatically builds and publishes:
+- `BitTonic-macOS-arm64.dmg` — drag-and-drop installer containing `BitTonic.app` and an `/Applications` shortcut
+- Auto-generated GitHub Release notes
 
 ### How to Cut a Release
-- **Automatic (default):** Every push to `main` that changes `macos/` or `scripts/build-dmg.sh` automatically bumps the patch version (`v0.1.0` → `v0.1.1` → `v0.1.2`…), builds the Universal ad-hoc signed `.dmg`, creates the git tag on GitHub, and publishes a new **GitHub Release**. Docs-only commits are skipped automatically.
-- **Manual version jump (optional):** To cut a specific version like `v0.2.0` or `v1.0.0`, push a tag:
-  ```bash
-  git tag v1.0.0
-  git push origin v1.0.0
-  ```
-- Tags with a hyphen (e.g. `v0.2.0-beta.1`) are automatically marked as **Pre-release**.
-- You can also trigger a dry run manually via **Actions → Release macOS DMG → Run workflow** with `skip_release: true`.
+1. Push your changes to `main`.
+2. Tag and push a version:
+   ```bash
+   git tag v0.1.2
+   git push origin v0.1.2
+   ```
+3. GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) runs `bash ./macos/build_dmg.sh` on `macos-latest`, uploads `BitTonic-macOS-arm64.dmg`, and publishes the **GitHub Release** — **free, ad-hoc signed, zero secrets required**.
+   - You can also run it manually from **Actions → Build and Release → Run workflow**.
 
 ### Local `.dmg` Build
-To build a `.dmg` locally from a compiled `.app` bundle:
+One command (mirrors PocketPad's `build_dmg.sh`, uses built-in `hdiutil` only):
 ```bash
-chmod +x scripts/build-dmg.sh
-bash scripts/build-dmg.sh --app path/to/BitTonic.app --version 0.1.0 --out dist
+chmod +x macos/build_dmg.sh
+./macos/build_dmg.sh
+# Output: dist/BitTonic-macOS-arm64.dmg
 ```
-If [`create-dmg`](https://github.com/create-dmg/create-dmg) is installed (`brew install create-dmg`), it generates a polished custom window layout; otherwise it falls back cleanly to macOS's built-in `hdiutil`.
 
 ### Distribution & First-Launch Note (Free / Ad-Hoc Signed)
-BitTonic releases are **free and ad-hoc signed by default** — **no paid Apple Developer account or GitHub secrets are required** to build or publish `.dmg` releases.
+BitTonic releases are **free and ad-hoc signed by default** — **no paid Apple Developer account or GitHub secrets are required**.
 
-Because default builds are not Apple-notarized, macOS Gatekeeper may warn the first time you open **BitTonic.app**. Allow it once via:
-1. **System Settings → Privacy & Security → Open Anyway** *(or Right-click **BitTonic.app** → **Open** on older macOS)*, **or**
-2. Run in Terminal:
+If macOS says *"Apple could not verify BitTonic is free of malware"* (Gatekeeper on ad-hoc signed apps):
+1. Remove quarantine in Terminal:
    ```bash
-   xattr -cr /Applications/BitTonic.app
+   xattr -cr "/Applications/BitTonic.app"
+   ```
+   *(Or allow once via **System Settings → Privacy & Security → Open Anyway**.)*
+2. If updating from an older ad-hoc build and Trackpad Gestures stop responding, reset stale permissions and re-grant them:
+   ```bash
+   tccutil reset Accessibility dev.bittonic.app
+   tccutil reset ListenEvent dev.bittonic.app
    ```
 
 ### Optional: Code Signing & Apple Notarization
