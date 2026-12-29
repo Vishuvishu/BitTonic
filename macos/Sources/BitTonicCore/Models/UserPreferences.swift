@@ -1,0 +1,172 @@
+import Foundation
+
+public struct UserPreferences: Codable, Equatable, Sendable {
+    public static let currentSchemaVersion = 1
+
+    public var schemaVersion: Int
+    public var onboardingCompleted: Bool
+    public var selectedMascotId: MascotID
+    public var selectedToneId: ToneID
+    public var launchAtLogin: Bool
+    public var eyeBreak: EyeBreakConfig
+    public var trackpad: TrackpadConfig
+
+    public init(
+        schemaVersion: Int = UserPreferences.currentSchemaVersion,
+        onboardingCompleted: Bool = false,
+        selectedMascotId: MascotID = .pip,
+        selectedToneId: ToneID = .gentle,
+        launchAtLogin: Bool = false,
+        eyeBreak: EyeBreakConfig = EyeBreakConfig(),
+        trackpad: TrackpadConfig = TrackpadConfig()
+    ) {
+        self.schemaVersion = schemaVersion
+        self.onboardingCompleted = onboardingCompleted
+        self.selectedMascotId = selectedMascotId
+        self.selectedToneId = selectedToneId
+        self.launchAtLogin = launchAtLogin
+        self.eyeBreak = eyeBreak
+        self.trackpad = trackpad
+    }
+
+    public static let `default` = UserPreferences()
+
+    public func clamped() -> UserPreferences {
+        var copy = self
+        copy.schemaVersion = max(1, copy.schemaVersion)
+        copy.eyeBreak = copy.eyeBreak.clamped()
+        copy.trackpad = copy.trackpad.clamped()
+        return copy
+    }
+}
+
+public struct EyeBreakConfig: Codable, Equatable, Sendable {
+    public static let workIntervalRange = 60...7200
+    public static let breakDurationRange = 5...120
+    public static let idleResetRange = 30...1800
+    public static let snoozeDurationRange = 60...900
+    public static let soundVolumeRange = 0.0...1.0
+
+    public var enabled: Bool
+    public var workIntervalSeconds: Int
+    public var breakDurationSeconds: Int
+    public var idleResetSeconds: Int
+    public var snoozeDurationSeconds: Int
+    public var distanceUnit: DistanceUnit
+    public var soundEnabled: Bool
+    public var soundId: String
+    public var soundVolume: Double
+    public var pauseDuringFullScreen: Bool
+
+    public init(
+        enabled: Bool = true,
+        workIntervalSeconds: Int = 1200,
+        breakDurationSeconds: Int = 20,
+        idleResetSeconds: Int = 300,
+        snoozeDurationSeconds: Int = 180,
+        distanceUnit: DistanceUnit = .feet,
+        soundEnabled: Bool = true,
+        soundId: String = "chime_soft",
+        soundVolume: Double = 0.7,
+        pauseDuringFullScreen: Bool = true
+    ) {
+        self.enabled = enabled
+        self.workIntervalSeconds = workIntervalSeconds
+        self.breakDurationSeconds = breakDurationSeconds
+        self.idleResetSeconds = idleResetSeconds
+        self.snoozeDurationSeconds = snoozeDurationSeconds
+        self.distanceUnit = distanceUnit
+        self.soundEnabled = soundEnabled
+        self.soundId = soundId
+        self.soundVolume = soundVolume
+        self.pauseDuringFullScreen = pauseDuringFullScreen
+    }
+
+    public func clamped() -> EyeBreakConfig {
+        EyeBreakConfig(
+            enabled: enabled,
+            workIntervalSeconds: min(max(workIntervalSeconds, Self.workIntervalRange.lowerBound), Self.workIntervalRange.upperBound),
+            breakDurationSeconds: min(max(breakDurationSeconds, Self.breakDurationRange.lowerBound), Self.breakDurationRange.upperBound),
+            idleResetSeconds: min(max(idleResetSeconds, Self.idleResetRange.lowerBound), Self.idleResetRange.upperBound),
+            snoozeDurationSeconds: min(max(snoozeDurationSeconds, Self.snoozeDurationRange.lowerBound), Self.snoozeDurationRange.upperBound),
+            distanceUnit: distanceUnit,
+            soundEnabled: soundEnabled,
+            soundId: soundId.isEmpty ? "chime_soft" : soundId,
+            soundVolume: min(max(soundVolume, Self.soundVolumeRange.lowerBound), Self.soundVolumeRange.upperBound),
+            pauseDuringFullScreen: pauseDuringFullScreen
+        )
+    }
+}
+
+public struct TrackpadConfig: Codable, Equatable, Sendable {
+    public static let edgeZoneWidthRange = 0.08...0.30
+    public static let swipeSensitivityRange = 0.4...2.5
+
+    public var enabled: Bool
+    public var modifierChord: [ModifierKey]
+    public var edgeZoneWidth: Double
+    public var swipeSensitivity: Double
+    public var invertSwipeDirection: Bool
+    public var rules: [TrackpadGestureRule]
+
+    public init(
+        enabled: Bool = false,
+        modifierChord: [ModifierKey] = [.command, .option],
+        edgeZoneWidth: Double = 0.18,
+        swipeSensitivity: Double = 1.0,
+        invertSwipeDirection: Bool = false,
+        rules: [TrackpadGestureRule] = TrackpadGestureRule.defaults
+    ) {
+        self.enabled = enabled
+        self.modifierChord = modifierChord
+        self.edgeZoneWidth = edgeZoneWidth
+        self.swipeSensitivity = swipeSensitivity
+        self.invertSwipeDirection = invertSwipeDirection
+        self.rules = rules
+    }
+
+    public func clamped() -> TrackpadConfig {
+        var uniqueChord: [ModifierKey] = []
+        for key in modifierChord where !uniqueChord.contains(key) {
+            uniqueChord.append(key)
+        }
+        if uniqueChord.isEmpty {
+            uniqueChord = [.command, .option]
+        }
+
+        return TrackpadConfig(
+            enabled: enabled,
+            modifierChord: uniqueChord,
+            edgeZoneWidth: min(max(edgeZoneWidth, Self.edgeZoneWidthRange.lowerBound), Self.edgeZoneWidthRange.upperBound),
+            swipeSensitivity: min(max(swipeSensitivity, Self.swipeSensitivityRange.lowerBound), Self.swipeSensitivityRange.upperBound),
+            invertSwipeDirection: invertSwipeDirection,
+            rules: rules.isEmpty ? TrackpadGestureRule.defaults : rules
+        )
+    }
+
+    public func rule(for trigger: GestureTrigger) -> TrackpadGestureRule? {
+        rules.first { $0.trigger == trigger }
+    }
+}
+
+public struct TrackpadGestureRule: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public var enabled: Bool
+    public var trigger: GestureTrigger
+    public var action: TrackpadAction
+
+    public init(id: String, enabled: Bool, trigger: GestureTrigger, action: TrackpadAction) {
+        self.id = id
+        self.enabled = enabled
+        self.trigger = trigger
+        self.action = action
+    }
+
+    public static let defaults: [TrackpadGestureRule] = [
+        TrackpadGestureRule(id: "left_brightness", enabled: true, trigger: .leftEdgeSwipe, action: .adjustBrightness),
+        TrackpadGestureRule(id: "right_volume", enabled: true, trigger: .rightEdgeSwipe, action: .adjustVolume),
+        TrackpadGestureRule(id: "left_double_tap", enabled: true, trigger: .leftEdgeDoubleTap, action: .toggleMute),
+        TrackpadGestureRule(id: "right_double_tap", enabled: true, trigger: .rightEdgeDoubleTap, action: .startEyeBreakNow),
+        TrackpadGestureRule(id: "center_double_tap", enabled: false, trigger: .centerDoubleTap, action: .none)
+    ]
+}

@@ -1,0 +1,48 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Swift / Xcode
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcuserstate
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Build & release artifacts
+dist/
+build/
+*.dmg
+*.dmg.sha256
+
+# Logs & temp
+*.log
+*.tmp
+*.swp
+*~
+
+# Editors
+.vscode/
+.idea/
+
+# Local secrets & signing certificates
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.mobileprovision
+
+# Local AI / Spec Kit tooling (specs/ remains tracked)
+.agents/
+.specify/

@@ -1,0 +1,245 @@
+name: Release macOS DMG
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v0.1.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark as pre-release"
+        required: false
+        default: false
+        type: boolean
+      skip_release:
+        description: "Build & upload DMG artifact only (do not publish GitHub Release)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build, Package DMG & Release
+    runs-on: macos-latest
+
+    env:
+      APP_NAME: BitTonic
+      SCHEME: BitTonic
+      XCODE_PROJECT: macos/BitTonic.xcodeproj
+      SWIFT_PACKAGE_DIR: macos
+      OUTPUT_DIR: dist
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          CLEAN_VERSION="${TAG#v}"
+          IS_PRERELEASE="false"
+          if [[ "$TAG" == *-* ]] || [ "${{ inputs.prerelease }}" = "true" ]; then
+            IS_PRERELEASE="true"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "clean=${CLEAN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: ${TAG} (version: ${CLEAN_VERSION}, prerelease: ${IS_PRERELEASE})"
+
+      - name: Select latest available Xcode
+        run: |
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$LATEST_XCODE" ]; then
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Check macOS project exists
+        id: project_check
+        run: |
+          if [ -d "${XCODE_PROJECT}" ]; then
+            echo "mode=xcode" >> "$GITHUB_OUTPUT"
+          elif [ -f "${SWIFT_PACKAGE_DIR}/Package.swift" ]; then
+            echo "mode=swiftpm" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::No macOS app project found yet at ${XCODE_PROJECT} or ${SWIFT_PACKAGE_DIR}/Package.swift. Complete the Phase 1 macOS scaffold before cutting a DMG release."
+            exit 1
+          fi
+
+      - name: Import Developer ID certificate (optional)
+        id: signing
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE_P12" ] && [ -n "$APPLE_CERTIFICATE_PASSWORD" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+            KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+            echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            security import "$RUNNER_TEMP/certificate.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH"
+
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "keychain=${KEYCHAIN_PATH}" >> "$GITHUB_OUTPUT"
+            echo "Code signing enabled with identity: ${APPLE_SIGNING_IDENTITY}"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets configured — building ad-hoc signed DMG for open-source release."
+          fi
+
+      - name: Build ${APP_NAME}.app
+        id: build
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          SIGNING_ENABLED: ${{ steps.signing.outputs.enabled }}
+          VERSION: ${{ steps.version.outputs.clean }}
+        run: |
+          BUILD_DIR="$RUNNER_TEMP/build-output"
+          mkdir -p "$BUILD_DIR"
+
+          if [ "${{ steps.project_check.outputs.mode }}" = "xcode" ]; then
+            if [ "$SIGNING_ENABLED" = "true" ]; then
+              xcodebuild archive \
+                -project "${XCODE_PROJECT}" \
+                -scheme "${SCHEME}" \
+                -configuration Release \
+                -archivePath "$BUILD_DIR/${APP_NAME}.xcarchive" \
+                MARKETING_VERSION="${VERSION}" \
+                CODE_SIGN_STYLE=Manual \
+                CODE_SIGN_IDENTITY="${APPLE_SIGNING_IDENTITY}" \
+                OTHER_CODE_SIGN_FLAGS="--timestamp --options=runtime" \
+                ONLY_ACTIVE_ARCH=NO
+            else
+              xcodebuild archive \
+                -project "${XCODE_PROJECT}" \
+                -scheme "${SCHEME}" \
+                -configuration Release \
+                -archivePath "$BUILD_DIR/${APP_NAME}.xcarchive" \
+                MARKETING_VERSION="${VERSION}" \
+                CODE_SIGNING_ALLOWED=NO \
+                ONLY_ACTIVE_ARCH=NO
+            fi
+            APP_PATH="$BUILD_DIR/${APP_NAME}.xcarchive/Products/Applications/${APP_NAME}.app"
+          else
+            swift build --package-path "${SWIFT_PACKAGE_DIR}" -c release --arch arm64 --arch x86_64
+            APP_PATH="$BUILD_DIR/${APP_NAME}.app"
+            mkdir -p "$APP_PATH/Contents/MacOS" "$APP_PATH/Contents/Resources"
+            cp "${SWIFT_PACKAGE_DIR}/.build/apple/Products/Release/${APP_NAME}" "$APP_PATH/Contents/MacOS/${APP_NAME}"
+            if [ -f "${SWIFT_PACKAGE_DIR}/Info.plist" ]; then
+              cp "${SWIFT_PACKAGE_DIR}/Info.plist" "$APP_PATH/Contents/Info.plist"
+            fi
+            if [ -d "${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources" ]; then
+              cp -R "${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources/." "$APP_PATH/Contents/Resources/"
+            fi
+          fi
+
+          if [ "$SIGNING_ENABLED" = "true" ]; then
+            codesign --force --deep --options runtime --timestamp --sign "${APPLE_SIGNING_IDENTITY}" "$APP_PATH"
+          else
+            codesign --force --deep --sign - "$APP_PATH"
+          fi
+
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          echo "app_path=${APP_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Package DMG and SHA-256 checksum
+        id: dmg
+        run: |
+          bash scripts/build-dmg.sh \
+            --app "${{ steps.build.outputs.app_path }}" \
+            --version "${{ steps.version.outputs.clean }}" \
+            --name "${APP_NAME}" \
+            --out "${OUTPUT_DIR}"
+
+          DMG_PATH="${OUTPUT_DIR}/${APP_NAME}-${{ steps.version.outputs.clean }}-macOS.dmg"
+          SHA_PATH="${DMG_PATH}.sha256"
+          echo "dmg_path=${DMG_PATH}" >> "$GITHUB_OUTPUT"
+          echo "sha_path=${SHA_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign, notarize & staple DMG (optional)
+        env:
+          SIGNING_ENABLED: ${{ steps.signing.outputs.enabled }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          DMG_PATH: ${{ steps.dmg.outputs.dmg_path }}
+          SHA_PATH: ${{ steps.dmg.outputs.sha_path }}
+        run: |
+          if [ "$SIGNING_ENABLED" = "true" ] && [ -n "$APPLE_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_APP_PASSWORD" ]; then
+            codesign --force --timestamp --sign "${APPLE_SIGNING_IDENTITY}" "$DMG_PATH"
+            xcrun notarytool submit "$DMG_PATH" \
+              --apple-id "$APPLE_ID" \
+              --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_PASSWORD" \
+              --wait
+            xcrun stapler staple "$DMG_PATH"
+            xcrun stapler validate "$DMG_PATH"
+            # Regenerate checksum after stapling modifies the DMG
+            (cd "$(dirname "$DMG_PATH")" && shasum -a 256 "$(basename "$DMG_PATH")" > "$(basename "$SHA_PATH")")
+            echo "DMG signed, notarized, stapled, and checksum updated."
+          else
+            echo "Skipping notarization (Apple notarization secrets not configured)."
+          fi
+
+      - name: Upload DMG build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ steps.version.outputs.clean }}-macOS-dmg
+          path: |
+            ${{ steps.dmg.outputs.dmg_path }}
+            ${{ steps.dmg.outputs.sha_path }}
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.skip_release != true }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "${{ env.APP_NAME }} ${{ steps.version.outputs.tag }}"
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.dmg.outputs.dmg_path }}
+            ${{ steps.dmg.outputs.sha_path }}
+          body: |
+            ## Installation (macOS)
+
+            1. Download `${{ env.APP_NAME }}-${{ steps.version.outputs.clean }}-macOS.dmg` below.
+            2. Open the `.dmg` and drag **${{ env.APP_NAME }}.app** into **Applications**.
+            3. Launch **${{ env.APP_NAME }}** and pick your Desk Buddy (`Pip`, `Nori`, `Kibo`, `Pebble`, or `Sprite`) and reminder tone.
+
+            > **Checksum verification (optional):**
+            > ```bash
+            > shasum -a 256 -c ${{ env.APP_NAME }}-${{ steps.version.outputs.clean }}-macOS.dmg.sha256
+            > ```
+            > **First launch (free / ad-hoc signed build):** BitTonic ships without a paid Apple Developer certificate, so macOS Gatekeeper may warn on first open. Allow it once via **System Settings → Privacy & Security → Open Anyway** *(or Right-click **${{ env.APP_NAME }}.app** → **Open** on older macOS)*, or run:
+            > ```bash
+            > xattr -cr /Applications/${{ env.APP_NAME }}.app
+            > ```
+
+      - name: Cleanup temporary keychain
+        if: always() && steps.signing.outputs.enabled == 'true'
+        run: |
+          security delete-keychain "${{ steps.signing.outputs.keychain }}" || true
+          rm -f "$RUNNER_TEMP/certificate.p12" || true

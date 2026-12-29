@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bittonic/bittonic/schemas/preferences.v1.json",
+  "title": "BitTonic User Preferences",
+  "description": "Cross-platform, versioned local preferences schema for BitTonic.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "onboardingCompleted",
+    "selectedMascotId",
+    "selectedToneId",
+    "launchAtLogin",
+    "eyeBreak",
+    "trackpad"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "onboardingCompleted": {
+      "type": "boolean",
+      "default": false
+    },
+    "selectedMascotId": {
+      "type": "string",
+      "enum": ["pip", "nori", "kibo", "pebble", "sprite"],
+      "default": "pip"
+    },
+    "selectedToneId": {
+      "type": "string",
+      "enum": ["gentle", "playful", "coach", "minimal"],
+      "default": "gentle"
+    },
+    "launchAtLogin": {
+      "type": "boolean",
+      "default": false
+    },
+    "eyeBreak": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "workIntervalSeconds",
+        "breakDurationSeconds",
+        "idleResetSeconds",
+        "snoozeDurationSeconds",
+        "distanceUnit",
+        "soundEnabled",
+        "soundId",
+        "soundVolume",
+        "pauseDuringFullScreen"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "workIntervalSeconds": { "type": "integer", "minimum": 60, "maximum": 7200, "default": 1200 },
+        "breakDurationSeconds": { "type": "integer", "minimum": 5, "maximum": 120, "default": 20 },
+        "idleResetSeconds": { "type": "integer", "minimum": 30, "maximum": 1800, "default": 300 },
+        "snoozeDurationSeconds": { "type": "integer", "minimum": 60, "maximum": 900, "default": 180 },
+        "distanceUnit": { "type": "string", "enum": ["feet", "meters"], "default": "feet" },
+        "soundEnabled": { "type": "boolean", "default": true },
+        "soundId": { "type": "string", "default": "chime_soft" },
+        "soundVolume": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.7 },
+        "pauseDuringFullScreen": { "type": "boolean", "default": true }
+      }
+    },
+    "trackpad": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "modifierChord",
+        "edgeZoneWidth",
+        "swipeSensitivity",
+        "invertSwipeDirection",
+        "rules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "modifierChord": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["command", "option", "control", "shift"] },
+          "minItems": 1,
+          "uniqueItems": true,
+          "default": ["command", "option"]
+        },
+        "edgeZoneWidth": { "type": "number", "minimum": 0.08, "maximum": 0.30, "default": 0.18 },
+        "swipeSensitivity": { "type": "number", "minimum": 0.4, "maximum": 2.5, "default": 1.0 },
+        "invertSwipeDirection": { "type": "boolean", "default": false },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "enabled", "trigger", "action"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "enabled": { "type": "boolean" },
+              "trigger": {
+                "type": "string",
+                "enum": [
+                  "leftEdgeSwipe",
+                  "rightEdgeSwipe",
+                  "leftEdgeDoubleTap",
+                  "rightEdgeDoubleTap",
+                  "centerDoubleTap"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "adjustBrightness",
+                  "adjustVolume",
+                  "toggleMute",
+                  "mediaPlayPause",
+                  "startEyeBreakNow",
+                  "toggleEyeBreakPause",
+                  "lockScreen",
+                  "none"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
