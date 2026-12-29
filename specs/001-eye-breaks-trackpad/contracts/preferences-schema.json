@@ -114,6 +114,29 @@
                 "enum": [
                   "adjustBrightness",
                   "adjustVolume",
+                  "customSwipe",
+                  "toggleMute",
+                  "mediaPlayPause",
+                  "startEyeBreakNow",
+                  "toggleEyeBreakPause",
+                  "lockScreen",
+                  "none"
+                ]
+              },
+              "customUpAction": {
+                "type": "string",
+                "enum": [
+                  "toggleMute",
+                  "mediaPlayPause",
+                  "startEyeBreakNow",
+                  "toggleEyeBreakPause",
+                  "lockScreen",
+                  "none"
+                ]
+              },
+              "customDownAction": {
+                "type": "string",
+                "enum": [
                   "toggleMute",
                   "mediaPlayPause",
                   "startEyeBreakNow",

@@ -100,7 +100,7 @@ struct TrackpadPreferencesView: View {
                     HStack(spacing: 0) {
                         zoneBlock(
                             title: "Left Edge",
-                            subtitle: "Brightness",
+                            subtitle: actionLabel(for: .leftEdgeSwipe),
                             color: .yellow.opacity(0.28),
                             width: edgeW
                         )
@@ -114,7 +114,7 @@ struct TrackpadPreferencesView: View {
                         Rectangle().fill(Color.primary.opacity(0.14)).frame(width: 1)
                         zoneBlock(
                             title: "Right Edge",
-                            subtitle: "Volume",
+                            subtitle: actionLabel(for: .rightEdgeSwipe),
                             color: .accentColor.opacity(0.22),
                             width: edgeW
                         )
@@ -179,41 +179,91 @@ struct TrackpadPreferencesView: View {
 
             Section("Actions") {
                 ForEach(trackpad.rules) { rule in
-                    HStack(spacing: 12) {
-                        Text(rule.trigger.displayName)
+                    let isEdgeSwipe = (rule.trigger == .leftEdgeSwipe || rule.trigger == .rightEdgeSwipe)
 
-                        Spacer()
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 12) {
+                            Text(rule.trigger.displayName)
 
-                        if rule.trigger == .leftEdgeSwipe || rule.trigger == .rightEdgeSwipe {
-                            Label(rule.action.displayName, systemImage: rule.action.symbolName)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
-                        } else {
+                            Spacer()
+
                             Picker("", selection: Binding(
                                 get: { rule.action },
                                 set: { action in
                                     coordinator.updateTrackpadRule(id: rule.id) {
                                         $0.action = action
                                         $0.enabled = (action != .none)
+                                        if action == .customSwipe {
+                                            $0.customUpAction = $0.customUpAction ?? .toggleMute
+                                            $0.customDownAction = $0.customDownAction ?? .mediaPlayPause
+                                        }
                                     }
                                 }
                             )) {
-                                ForEach(TrackpadAction.doubleTapOptions) { option in
+                                ForEach(isEdgeSwipe ? TrackpadAction.edgeSwipeOptions : TrackpadAction.doubleTapOptions) { option in
                                     Text(option.displayName).tag(option)
                                 }
                             }
                             .labelsHidden()
                             .frame(width: 190)
+
+                            Toggle("", isOn: Binding(
+                                get: { rule.enabled },
+                                set: { value in
+                                    coordinator.updateTrackpadRule(id: rule.id) { $0.enabled = value }
+                                }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
                         }
 
-                        Toggle("", isOn: Binding(
-                            get: { rule.enabled },
-                            set: { value in
-                                coordinator.updateTrackpadRule(id: rule.id) { $0.enabled = value }
+                        if isEdgeSwipe && rule.action == .customSwipe && rule.enabled {
+                            HStack(spacing: 12) {
+                                Image(systemName: "arrow.up")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text("Swipe Up")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Picker("", selection: Binding(
+                                    get: { rule.customUpAction ?? .none },
+                                    set: { action in
+                                        coordinator.updateTrackpadRule(id: rule.id) { $0.customUpAction = action }
+                                    }
+                                )) {
+                                    ForEach(TrackpadAction.doubleTapOptions) { option in
+                                        Text(option.displayName).tag(option)
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 190)
                             }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
+                            .padding(.leading, 16)
+
+                            HStack(spacing: 12) {
+                                Image(systemName: "arrow.down")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text("Swipe Down")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Picker("", selection: Binding(
+                                    get: { rule.customDownAction ?? .none },
+                                    set: { action in
+                                        coordinator.updateTrackpadRule(id: rule.id) { $0.customDownAction = action }
+                                    }
+                                )) {
+                                    ForEach(TrackpadAction.doubleTapOptions) { option in
+                                        Text(option.displayName).tag(option)
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 190)
+                            }
+                            .padding(.leading, 16)
+                        }
                     }
                 }
             }
@@ -239,6 +289,11 @@ struct TrackpadPreferencesView: View {
         guard let rule = trackpad.rule(for: trigger), rule.enabled else {
             return "Off"
         }
-        return rule.action.displayName
+        if rule.action == .customSwipe {
+            let up = (rule.customUpAction ?? .none).shortLabel
+            let down = (rule.customDownAction ?? .none).shortLabel
+            return "↑ \(up) · ↓ \(down)"
+        }
+        return rule.action.shortLabel
     }
 }

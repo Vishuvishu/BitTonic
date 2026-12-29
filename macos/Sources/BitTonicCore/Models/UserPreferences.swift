@@ -178,17 +178,42 @@ public struct TrackpadGestureRule: Codable, Equatable, Identifiable, Sendable {
     public var enabled: Bool
     public var trigger: GestureTrigger
     public var action: TrackpadAction
+    public var customUpAction: TrackpadAction?
+    public var customDownAction: TrackpadAction?
 
-    public init(id: String, enabled: Bool, trigger: GestureTrigger, action: TrackpadAction) {
+    public init(
+        id: String,
+        enabled: Bool,
+        trigger: GestureTrigger,
+        action: TrackpadAction,
+        customUpAction: TrackpadAction? = nil,
+        customDownAction: TrackpadAction? = nil
+    ) {
         self.id = id
         self.enabled = enabled
         self.trigger = trigger
         self.action = action
+        self.customUpAction = customUpAction
+        self.customDownAction = customDownAction
     }
 
     public static let defaults: [TrackpadGestureRule] = [
-        TrackpadGestureRule(id: "left_brightness", enabled: true, trigger: .leftEdgeSwipe, action: .adjustBrightness),
-        TrackpadGestureRule(id: "right_volume", enabled: true, trigger: .rightEdgeSwipe, action: .adjustVolume),
+        TrackpadGestureRule(
+            id: "left_brightness",
+            enabled: true,
+            trigger: .leftEdgeSwipe,
+            action: .adjustBrightness,
+            customUpAction: .toggleMute,
+            customDownAction: .mediaPlayPause
+        ),
+        TrackpadGestureRule(
+            id: "right_volume",
+            enabled: true,
+            trigger: .rightEdgeSwipe,
+            action: .adjustVolume,
+            customUpAction: .startEyeBreakNow,
+            customDownAction: .toggleEyeBreakPause
+        ),
         TrackpadGestureRule(id: "left_double_tap", enabled: true, trigger: .leftEdgeDoubleTap, action: .toggleMute),
         TrackpadGestureRule(id: "right_double_tap", enabled: true, trigger: .rightEdgeDoubleTap, action: .startEyeBreakNow),
         TrackpadGestureRule(id: "center_double_tap", enabled: false, trigger: .centerDoubleTap, action: .none)

@@ -97,6 +97,7 @@ public enum GestureTrigger: String, Codable, CaseIterable, Identifiable, Sendabl
 public enum TrackpadAction: String, Codable, CaseIterable, Identifiable, Sendable {
     case adjustBrightness
     case adjustVolume
+    case customSwipe
     case toggleMute
     case mediaPlayPause
     case startEyeBreakNow
@@ -110,6 +111,7 @@ public enum TrackpadAction: String, Codable, CaseIterable, Identifiable, Sendabl
         switch self {
         case .adjustBrightness: return "Adjust Brightness"
         case .adjustVolume: return "Adjust Volume"
+        case .customSwipe: return "Custom Up / Down"
         case .toggleMute: return "Mute / Unmute"
         case .mediaPlayPause: return "Play / Pause Media"
         case .startEyeBreakNow: return "Start Eye Break Now"
@@ -119,10 +121,25 @@ public enum TrackpadAction: String, Codable, CaseIterable, Identifiable, Sendabl
         }
     }
 
+    public var shortLabel: String {
+        switch self {
+        case .adjustBrightness: return "Brightness"
+        case .adjustVolume: return "Volume"
+        case .customSwipe: return "Custom ↑/↓"
+        case .toggleMute: return "Mute"
+        case .mediaPlayPause: return "Play/Pause"
+        case .startEyeBreakNow: return "Eye Break"
+        case .toggleEyeBreakPause: return "Pause Breaks"
+        case .lockScreen: return "Lock"
+        case .none: return "Off"
+        }
+    }
+
     public var symbolName: String {
         switch self {
         case .adjustBrightness: return "sun.max.fill"
         case .adjustVolume: return "speaker.wave.2.fill"
+        case .customSwipe: return "arrow.up.and.down"
         case .toggleMute: return "speaker.slash.fill"
         case .mediaPlayPause: return "playpause.fill"
         case .startEyeBreakNow: return "eye.fill"
@@ -132,7 +149,15 @@ public enum TrackpadAction: String, Codable, CaseIterable, Identifiable, Sendabl
         }
     }
 
-    /// Actions suitable for binding to discrete double-tap slots.
+    /// Actions suitable for continuous or configurable edge swipe slots.
+    public static let edgeSwipeOptions: [TrackpadAction] = [
+        .adjustBrightness,
+        .adjustVolume,
+        .customSwipe,
+        .none
+    ]
+
+    /// Actions suitable for binding to discrete double-tap or swipe-up/down slots.
     public static let doubleTapOptions: [TrackpadAction] = [
         .toggleMute,
         .mediaPlayPause,

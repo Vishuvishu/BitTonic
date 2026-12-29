@@ -31,6 +31,8 @@ final class AppCoordinator: ObservableObject {
     private var activeModifiers: Set<ModifierKey> = []
     private var isTrackpadActive = false
     private var lastObservedPhase: BreakPhase = .working
+    private var lastCustomSwipeTime: [EdgeSide: Date] = [:]
+    private let customSwipeCooldown: TimeInterval = 0.6
 
     init() {
         let store = JSONPreferencesStore()
@@ -495,7 +497,19 @@ final class AppCoordinator: ObservableObject {
             case let .edgeSwipe(side, deltaY):
                 let trigger: GestureTrigger = (side == .left) ? .leftEdgeSwipe : .rightEdgeSwipe
                 guard let rule = preferences.trackpad.rule(for: trigger), rule.enabled else { continue }
-                dispatch(action: rule.action, delta: deltaY)
+                if rule.action == .customSwipe {
+                    // Enforce cooldown and minimum swipe travel so one swipe fires once.
+                    guard abs(deltaY) >= 0.018 else { continue }
+                    let now = Date()
+                    if let last = lastCustomSwipeTime[side], now.timeIntervalSince(last) < customSwipeCooldown {
+                        continue
+                    }
+                    lastCustomSwipeTime[side] = now
+                    let directionalAction = (deltaY > 0 ? rule.customUpAction : rule.customDownAction) ?? .none
+                    dispatch(action: directionalAction, delta: 0)
+                } else {
+                    dispatch(action: rule.action, delta: deltaY)
+                }
 
             case let .doubleTap(zone):
                 let trigger: GestureTrigger
@@ -555,7 +569,7 @@ final class AppCoordinator: ObservableObject {
             hudCoordinator.presentActionToast(title: "Locking Screen", symbolName: "lock.fill")
             _ = systemControls.lockScreen()
 
-        case .none:
+        case .customSwipe, .none:
             break
         }
     }
