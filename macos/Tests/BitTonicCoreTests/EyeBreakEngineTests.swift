@@ -12,7 +12,7 @@ final class EyeBreakEngineTests: XCTestCase {
             workIntervalSeconds: 60,
             breakDurationSeconds: 5,
             idleResetSeconds: 30,
-            snoozeDurationSeconds: 10,
+            snoozeDurationSeconds: 60,
             distanceUnit: .feet,
             soundEnabled: true,
             soundId: "chime_soft",
@@ -89,10 +89,10 @@ final class EyeBreakEngineTests: XCTestCase {
         engine.snoozeBreak(now: baseDate)
         XCTAssertEqual(engine.session.phase, .snoozed)
 
-        engine.tick(now: baseDate.addingTimeInterval(5), isUserActive: true, idleDuration: 0, isFullScreenSuppressed: false)
+        engine.tick(now: baseDate.addingTimeInterval(30), isUserActive: true, idleDuration: 0, isFullScreenSuppressed: false)
         XCTAssertEqual(engine.session.phase, .snoozed)
 
-        engine.tick(now: baseDate.addingTimeInterval(10), isUserActive: true, idleDuration: 0, isFullScreenSuppressed: false)
+        engine.tick(now: baseDate.addingTimeInterval(60), isUserActive: true, idleDuration: 0, isFullScreenSuppressed: false)
         XCTAssertEqual(engine.session.phase, .prompting)
     }
 

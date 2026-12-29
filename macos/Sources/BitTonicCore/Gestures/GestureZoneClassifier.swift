@@ -10,10 +10,11 @@ public struct GestureZoneClassifier {
             TrackpadConfig.edgeZoneWidthRange.upperBound
         )
 
-        if clampedX <= width {
+        let epsilon = 1e-9
+        if clampedX <= width + epsilon {
             return .left
         }
-        if clampedX >= (1.0 - width) {
+        if clampedX >= (1.0 - width) - epsilon {
             return .right
         }
         return .center
