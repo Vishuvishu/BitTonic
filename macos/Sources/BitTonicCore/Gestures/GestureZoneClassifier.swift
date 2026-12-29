@@ -26,7 +26,7 @@ public struct GestureZoneClassifier {
             return .left
         case .right:
             return .right
-        case .center:
+        case .top, .bottom, .center:
             return nil
         }
     }
