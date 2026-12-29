@@ -366,15 +366,14 @@ Every version tag (`vX.Y.Z`) automatically produces:
 - Auto-generated release notes with install & verification instructions
 
 ### How to Cut a Release
-1. Merge your changes to `main` and make sure tests pass.
-2. Tag and push a semantic version:
-   ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
-   ```
-3. GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) automatically builds the macOS app (Universal Binary when supported), runs [`scripts/build-dmg.sh`](scripts/build-dmg.sh), verifies code signing, generates the `.sha256` checksum, uploads a build artifact, and publishes the **GitHub Release** with the `.dmg` attached.
-   - Tags with a hyphen (e.g. `v0.1.0-beta.1`) are automatically marked as **Pre-release**.
-   - You can also trigger a dry run manually via **Actions → Release macOS DMG → Run workflow** with `skip_release: true` to test `.dmg` packaging before tagging.
+- **Automatic (default):** Every push to `main` that changes `macos/` or `scripts/build-dmg.sh` automatically bumps the patch version (`v0.1.0` → `v0.1.1` → `v0.1.2`…), builds the Universal ad-hoc signed `.dmg`, creates the git tag on GitHub, and publishes a new **GitHub Release**. Docs-only commits are skipped automatically.
+- **Manual version jump (optional):** To cut a specific version like `v0.2.0` or `v1.0.0`, push a tag:
+  ```bash
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+- Tags with a hyphen (e.g. `v0.2.0-beta.1`) are automatically marked as **Pre-release**.
+- You can also trigger a dry run manually via **Actions → Release macOS DMG → Run workflow** with `skip_release: true`.
 
 ### Local `.dmg` Build
 To build a `.dmg` locally from a compiled `.app` bundle:

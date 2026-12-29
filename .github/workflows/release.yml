@@ -2,6 +2,8 @@ name: Release macOS DMG
 
 on:
   push:
+    branches:
+      - "main"
     tags:
       - "v*.*.*"
   workflow_dispatch:
@@ -24,6 +26,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-macos-dmg
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     name: Build, Package DMG & Release
@@ -42,13 +48,51 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check whether release should run
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" -- macos/ scripts/build-dmg.sh || true)
+          if [ -n "$CHANGED" ]; then
+            echo "App/packaging changes detected:"
+            echo "$CHANGED"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No changes under macos/ or scripts/build-dmg.sh — skipping auto-release."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Resolve version
         id: version
+        if: steps.gate.outputs.run == 'true'
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.version }}"
-          else
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
+          else
+            git fetch --tags --force
+            LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+            if [ -z "$LATEST_TAG" ]; then
+              TAG="v0.1.0"
+            else
+              BASE="${LATEST_TAG#v}"
+              MAJOR="${BASE%%.*}"
+              REST="${BASE#*.}"
+              MINOR="${REST%%.*}"
+              PATCH="${REST#*.}"
+              TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+            fi
           fi
           CLEAN_VERSION="${TAG#v}"
           IS_PRERELEASE="false"
@@ -61,6 +105,7 @@ jobs:
           echo "Resolved release tag: ${TAG} (version: ${CLEAN_VERSION}, prerelease: ${IS_PRERELEASE})"
 
       - name: Select latest available Xcode
+        if: steps.gate.outputs.run == 'true'
         run: |
           LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$LATEST_XCODE" ]; then
@@ -70,6 +115,7 @@ jobs:
 
       - name: Check macOS project exists
         id: project_check
+        if: steps.gate.outputs.run == 'true'
         run: |
           if [ -d "${XCODE_PROJECT}" ]; then
             echo "mode=xcode" >> "$GITHUB_OUTPUT"
@@ -82,6 +128,7 @@ jobs:
 
       - name: Import Developer ID certificate (optional)
         id: signing
+        if: steps.gate.outputs.run == 'true'
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -109,6 +156,7 @@ jobs:
 
       - name: Build ${APP_NAME}.app
         id: build
+        if: steps.gate.outputs.run == 'true'
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           SIGNING_ENABLED: ${{ steps.signing.outputs.enabled }}
@@ -147,6 +195,7 @@ jobs:
             cp "${SWIFT_PACKAGE_DIR}/.build/apple/Products/Release/${APP_NAME}" "$APP_PATH/Contents/MacOS/${APP_NAME}"
             if [ -f "${SWIFT_PACKAGE_DIR}/Info.plist" ]; then
               cp "${SWIFT_PACKAGE_DIR}/Info.plist" "$APP_PATH/Contents/Info.plist"
+              /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$APP_PATH/Contents/Info.plist" || true
             fi
             if [ -d "${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources" ]; then
               cp -R "${SWIFT_PACKAGE_DIR}/Sources/BitTonicApp/Resources/." "$APP_PATH/Contents/Resources/"
@@ -164,6 +213,7 @@ jobs:
 
       - name: Package DMG and SHA-256 checksum
         id: dmg
+        if: steps.gate.outputs.run == 'true'
         run: |
           bash scripts/build-dmg.sh \
             --app "${{ steps.build.outputs.app_path }}" \
@@ -177,6 +227,7 @@ jobs:
           echo "sha_path=${SHA_PATH}" >> "$GITHUB_OUTPUT"
 
       - name: Sign, notarize & staple DMG (optional)
+        if: steps.gate.outputs.run == 'true'
         env:
           SIGNING_ENABLED: ${{ steps.signing.outputs.enabled }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -203,6 +254,7 @@ jobs:
           fi
 
       - name: Upload DMG build artifact
+        if: steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APP_NAME }}-${{ steps.version.outputs.clean }}-macOS-dmg
@@ -212,10 +264,11 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: ${{ github.event_name == 'push' || inputs.skip_release != true }}
+        if: ${{ steps.gate.outputs.run == 'true' && (github.event_name == 'push' || inputs.skip_release != true) }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: "${{ env.APP_NAME }} ${{ steps.version.outputs.tag }}"
           prerelease: ${{ steps.version.outputs.prerelease }}
           generate_release_notes: true
