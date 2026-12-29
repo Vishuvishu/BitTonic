@@ -30,6 +30,7 @@ final class AppCoordinator: ObservableObject {
     private var tickTimer: Timer?
     private var activeModifiers: Set<ModifierKey> = []
     private var isTrackpadActive = false
+    private var lastObservedPhase: BreakPhase = .working
 
     init() {
         let store = JSONPreferencesStore()
@@ -110,6 +111,8 @@ final class AppCoordinator: ObservableObject {
         tickTimer = nil
         idleMonitor.stopObservingSystemEvents()
         trackpadEngine.stop()
+        soundPlayer.stopBreakAmbient()
+        soundPlayer.stopSpeaking()
         menuBarController?.remove()
         hudPanelController?.hide()
     }
@@ -158,12 +161,13 @@ final class AppCoordinator: ObservableObject {
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 620, height: 500),
-            styleMask: [.titled, .closable, .miniaturizable],
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 560),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "BitTonic Preferences"
+        window.minSize = NSSize(width: 740, height: 540)
         window.isReleasedWhenClosed = false
         window.center()
         window.contentView = NSHostingView(rootView: PreferencesWindowView(coordinator: self))
@@ -212,6 +216,15 @@ final class AppCoordinator: ObservableObject {
         )
     }
 
+    func previewVoiceReminder() {
+        let sample = ToneRegistry.tone(for: preferences.selectedToneId).renderPrompt(
+            index: 0,
+            distanceUnit: preferences.eyeBreak.distanceUnit,
+            durationSeconds: preferences.eyeBreak.breakDurationSeconds
+        )
+        soundPlayer.speak(sample, volume: preferences.eyeBreak.soundVolume)
+    }
+
     // MARK: - Preferences Updates
 
     func selectMascot(_ mascot: MascotID, syncDefaultSound: Bool) {
@@ -236,6 +249,7 @@ final class AppCoordinator: ObservableObject {
         preferences.eyeBreak = preferences.eyeBreak.clamped()
         eyeBreakEngine.updateConfig(preferences.eyeBreak)
         savePreferences()
+        syncAudioWithCurrentSession()
         syncHUDWithSession()
         menuBarController?.refresh()
     }
@@ -311,7 +325,12 @@ final class AppCoordinator: ObservableObject {
         eyeBreakEngine.onSessionChange = { [weak self] next in
             Task { @MainActor in
                 guard let self else { return }
+                let previousPhase = self.lastObservedPhase
                 self.session = next
+                self.lastObservedPhase = next.phase
+                if previousPhase != next.phase {
+                    self.handlePhaseTransition(from: previousPhase, to: next.phase)
+                }
                 self.syncHUDWithSession()
                 self.menuBarController?.refresh()
             }
@@ -319,12 +338,53 @@ final class AppCoordinator: ObservableObject {
 
         eyeBreakEngine.onBreakCompleted = { [weak self] in
             Task { @MainActor in
-                guard let self, self.preferences.eyeBreak.soundEnabled else { return }
+                guard let self else { return }
+                self.soundPlayer.stopBreakAmbient()
+                guard self.preferences.eyeBreak.soundEnabled else { return }
                 self.soundPlayer.play(
                     soundId: self.preferences.eyeBreak.soundId,
                     volume: self.preferences.eyeBreak.soundVolume
                 )
             }
+        }
+    }
+
+    private func handlePhaseTransition(from previous: BreakPhase, to next: BreakPhase) {
+        switch next {
+        case .prompting:
+            soundPlayer.stopBreakAmbient()
+            if preferences.eyeBreak.speakReminderEnabled {
+                let message = session.activePromptMessage
+                    ?? "Look far away at \(preferences.eyeBreak.distanceUnit.formattedDistance) for \(preferences.eyeBreak.breakDurationSeconds) seconds."
+                soundPlayer.speak(message, volume: preferences.eyeBreak.soundVolume)
+            }
+
+        case .breaking:
+            soundPlayer.stopSpeaking()
+            if preferences.eyeBreak.soundEnabled && preferences.eyeBreak.breakAmbientSoundEnabled {
+                soundPlayer.startBreakAmbient(volume: preferences.eyeBreak.soundVolume)
+            }
+
+        case .celebrating:
+            soundPlayer.stopSpeaking()
+            soundPlayer.stopBreakAmbient()
+
+        case .working, .idle, .paused, .snoozed:
+            soundPlayer.stopSpeaking()
+            soundPlayer.stopBreakAmbient()
+        }
+    }
+
+    private func syncAudioWithCurrentSession() {
+        if session.phase == .breaking {
+            if preferences.eyeBreak.soundEnabled && preferences.eyeBreak.breakAmbientSoundEnabled {
+                soundPlayer.startBreakAmbient(volume: preferences.eyeBreak.soundVolume)
+            } else {
+                soundPlayer.stopBreakAmbient()
+            }
+        }
+        if !preferences.eyeBreak.speakReminderEnabled {
+            soundPlayer.stopSpeaking()
         }
     }
 

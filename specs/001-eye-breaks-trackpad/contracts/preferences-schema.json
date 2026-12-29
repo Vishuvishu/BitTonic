@@ -62,6 +62,8 @@
         "soundEnabled": { "type": "boolean", "default": true },
         "soundId": { "type": "string", "default": "chime_soft" },
         "soundVolume": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.7 },
+        "breakAmbientSoundEnabled": { "type": "boolean", "default": true },
+        "speakReminderEnabled": { "type": "boolean", "default": true },
         "pauseDuringFullScreen": { "type": "boolean", "default": true }
       }
     },

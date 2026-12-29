@@ -56,6 +56,8 @@ public struct EyeBreakConfig: Codable, Equatable, Sendable {
     public var soundEnabled: Bool
     public var soundId: String
     public var soundVolume: Double
+    public var breakAmbientSoundEnabled: Bool
+    public var speakReminderEnabled: Bool
     public var pauseDuringFullScreen: Bool
 
     public init(
@@ -68,6 +70,8 @@ public struct EyeBreakConfig: Codable, Equatable, Sendable {
         soundEnabled: Bool = true,
         soundId: String = "chime_soft",
         soundVolume: Double = 0.7,
+        breakAmbientSoundEnabled: Bool = true,
+        speakReminderEnabled: Bool = true,
         pauseDuringFullScreen: Bool = true
     ) {
         self.enabled = enabled
@@ -79,7 +83,25 @@ public struct EyeBreakConfig: Codable, Equatable, Sendable {
         self.soundEnabled = soundEnabled
         self.soundId = soundId
         self.soundVolume = soundVolume
+        self.breakAmbientSoundEnabled = breakAmbientSoundEnabled
+        self.speakReminderEnabled = speakReminderEnabled
         self.pauseDuringFullScreen = pauseDuringFullScreen
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decode(Bool.self, forKey: .enabled)
+        workIntervalSeconds = try container.decode(Int.self, forKey: .workIntervalSeconds)
+        breakDurationSeconds = try container.decode(Int.self, forKey: .breakDurationSeconds)
+        idleResetSeconds = try container.decode(Int.self, forKey: .idleResetSeconds)
+        snoozeDurationSeconds = try container.decode(Int.self, forKey: .snoozeDurationSeconds)
+        distanceUnit = try container.decode(DistanceUnit.self, forKey: .distanceUnit)
+        soundEnabled = try container.decode(Bool.self, forKey: .soundEnabled)
+        soundId = try container.decode(String.self, forKey: .soundId)
+        soundVolume = try container.decode(Double.self, forKey: .soundVolume)
+        breakAmbientSoundEnabled = try container.decodeIfPresent(Bool.self, forKey: .breakAmbientSoundEnabled) ?? true
+        speakReminderEnabled = try container.decodeIfPresent(Bool.self, forKey: .speakReminderEnabled) ?? true
+        pauseDuringFullScreen = try container.decode(Bool.self, forKey: .pauseDuringFullScreen)
     }
 
     public func clamped() -> EyeBreakConfig {
@@ -93,6 +115,8 @@ public struct EyeBreakConfig: Codable, Equatable, Sendable {
             soundEnabled: soundEnabled,
             soundId: soundId.isEmpty ? "chime_soft" : soundId,
             soundVolume: min(max(soundVolume, Self.soundVolumeRange.lowerBound), Self.soundVolumeRange.upperBound),
+            breakAmbientSoundEnabled: breakAmbientSoundEnabled,
+            speakReminderEnabled: speakReminderEnabled,
             pauseDuringFullScreen: pauseDuringFullScreen
         )
     }

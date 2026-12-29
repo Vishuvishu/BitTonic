@@ -63,9 +63,9 @@ public enum ToneRegistry {
             displayName: "Gentle",
             description: "Warm, soft nudges for calm eyes.",
             promptTemplates: [
-                "Hey friend, soft eyes — glance {distance} away for {duration}.",
-                "Let your gaze drift {distance} into the distance for {duration}.",
-                "Time for a tiny breather. Rest your eyes {distance} away for {duration}."
+                "Hey friend, soft eyes — look far away at something {distance} away for {duration}.",
+                "Let your gaze drift far into the distance at {distance} away for {duration}.",
+                "Time for a tiny breather. Look for something far at {distance} away for {duration}."
             ],
             completionTemplates: [
                 "All rested. Welcome back!",
@@ -78,9 +78,9 @@ public enum ToneRegistry {
             displayName: "Playful",
             description: "Lighthearted reminders with a wink.",
             promptTemplates: [
-                "Plot twist: there's a world {distance} past your monitor! {duration} peek?",
-                "Your pixels will wait — go admire something {distance} away for {duration}.",
-                "Side quest unlocked: spot something {distance} away for {duration}!"
+                "Plot twist: there's a world past your monitor! Look far away at {distance} for {duration}.",
+                "Your pixels will wait — go spot something far at {distance} away for {duration}.",
+                "Side quest unlocked: look for something far at {distance} away for {duration}!"
             ],
             completionTemplates: [
                 "Quest complete! +10 crisp vision.",
@@ -93,9 +93,9 @@ public enum ToneRegistry {
             displayName: "Coach",
             description: "Clear, crisp check-ins to stay sharp.",
             promptTemplates: [
-                "Focus block hit. Look {distance} away, drop your shoulders, hit Play ({duration}).",
-                "Quick reset: lock gaze {distance} out for {duration}.",
-                "Eyes up — {duration} at {distance}. Keep your endurance high."
+                "Focus block hit. Look far away at {distance}, drop your shoulders, hit Play for {duration}.",
+                "Quick reset: look for something far at {distance} away and hold for {duration}.",
+                "Eyes up — look far at {distance} away for {duration}. Keep your endurance high."
             ],
             completionTemplates: [
                 "Clean reset. Back in the zone.",
@@ -108,9 +108,9 @@ public enum ToneRegistry {
             displayName: "Minimal",
             description: "Short and quiet, zero extra words.",
             promptTemplates: [
-                "Look afar · {distance} · {duration}",
-                "Eye break · {duration}",
-                "Rest eyes · {distance}"
+                "Look far away · {distance} · {duration}",
+                "Eye break · look far at {distance} · {duration}",
+                "Rest eyes · look far at {distance} · {duration}"
             ],
             completionTemplates: [
                 "Done.",

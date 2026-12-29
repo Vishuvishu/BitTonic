@@ -89,10 +89,10 @@ struct HUDContainerView: View {
                         MascotView(mascot: mascot, state: .active, size: 42)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Rest your eyes afar")
+                            Text("Look far away (\(coordinator.preferences.eyeBreak.distanceUnit.formattedDistance))")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
-                            Text("Breathe & soften your gaze (\(coordinator.preferences.eyeBreak.distanceUnit.formattedDistance))")
+                            Text("Soften your gaze & breathe")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }

@@ -38,4 +38,17 @@ final class RegistryTests: XCTestCase {
         XCTAssertTrue(meterPrompt.contains("6 m"))
         XCTAssertTrue(meterPrompt.contains("30s"))
     }
+
+    func testAllTonePromptsClearlyMentionDistanceAndFarGaze() {
+        for tone in ToneRegistry.all {
+            for index in 0..<tone.promptTemplates.count {
+                let feetText = tone.renderPrompt(index: index, distanceUnit: .feet, durationSeconds: 20)
+                XCTAssertTrue(feetText.contains("20 ft"), "\(tone.id) template \(index) missing 20 ft")
+                XCTAssertTrue(feetText.lowercased().contains("far"), "\(tone.id) template \(index) missing 'far'")
+
+                let meterText = tone.renderPrompt(index: index, distanceUnit: .meters, durationSeconds: 20)
+                XCTAssertTrue(meterText.contains("6 m"), "\(tone.id) template \(index) missing 6 m")
+            }
+        }
+    }
 }
